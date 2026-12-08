@@ -1,6 +1,6 @@
-import { type HobbyCategory, type HobbyData, type DetailScreenParams } from '@/types/activity';
+import { type DetailScreenParams, type HobbyCategory, type HobbyData } from '@/types/activity';
 
-export type { HobbyCategory, HobbyData, DetailScreenParams };
+export type { DetailScreenParams, HobbyCategory, HobbyData };
 
 export const hobbies: HobbyData[] = [
   {
@@ -76,6 +76,20 @@ export const hobbies: HobbyData[] = [
   {
     id: 'badminton-party',
     name: 'Badminton Ganda Ria',
+    description: 'Main bulutangkis santai cari keringat, raket cadangan disediakan oleh panitia.',
+    category: 'Olahraga',
+    location: 'GOR Indoor UMM',
+    time: 'Minggu, 08.00 WIB',
+    members: 3,
+    maxMembers: 4,
+    host: 'Bayu Nugroho (Fisip)',
+    hostAvatar: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150',
+    isJoined: false,
+    source: 'local',
+  },
+  {
+    id: 'Meledak',
+    name: 'Gatau',
     description: 'Main bulutangkis santai cari keringat, raket cadangan disediakan oleh panitia.',
     category: 'Olahraga',
     location: 'GOR Indoor UMM',

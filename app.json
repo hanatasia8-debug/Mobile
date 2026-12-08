@@ -33,7 +33,13 @@
           "imageWidth": 76
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Izinkan GatherIn mengakses lokasi Anda untuk check-in kehadiran dan mengambil koordinat acara."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

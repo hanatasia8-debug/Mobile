@@ -1,3 +1,6 @@
+import * as Clipboard from 'expo-clipboard'; // KRITERIA MODUL 5 - LIBRARY TAMBAHAN
+import * as Haptics from 'expo-haptics'; // KRITERIA MODUL 5 - LIBRARY TAMBAHAN
+import * as Location from 'expo-location'; // KRITERIA MODUL 5 - LIBRARY MODUL
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -40,6 +43,11 @@ import {
   type HobbyData,
 } from '@/types/activity';
 import { GatheringCategory, GatheringEvent } from '@/types/gathering';
+import {
+  formatGatheringInvitation,
+  triggerHapticImpact,
+  triggerHapticNotification,
+} from '@/utils/deviceAccess';
 
 type FilterOption = HobbyCategory | 'Semua';
 type ActiveTab = 'activities' | 'cloud' | 'hosts' | 'discussions';
@@ -104,6 +112,10 @@ export default function HomeScreen() {
   const [formMaxMembers, setFormMaxMembers] = useState<string>('10');
   const [formDesc, setFormDesc] = useState<string>('');
   const [isSubmittingCloud, setIsSubmittingCloud] = useState<boolean>(false);
+
+  // KRITERIA MODUL 5 - LIBRARY MODUL: State GPS opsional untuk form buat ajakan cloud
+  const [cloudFormLocation, setCloudFormLocation] = useState<Location.LocationObject | null>(null);
+  const [isFetchingCloudGps, setIsFetchingCloudGps] = useState<boolean>(false);
 
   // State status asynchronous umum (Loading & Error)
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -248,6 +260,7 @@ export default function HomeScreen() {
     setFormDesc('');
     setFormLocation('');
     setFormTime('');
+    setCloudFormLocation(null);
     setShowCreateForm(false);
     setIsSubmittingCloud(true);
 
@@ -330,6 +343,62 @@ export default function HomeScreen() {
         },
       },
     ]);
+  };
+
+  /**
+   * KRITERIA MODUL 5 - LIBRARY MODUL: Ambil titik koordinat GPS untuk mengisi input lokasi acara Cloud
+   */
+  const handleCaptureCloudGps = async () => {
+    await triggerHapticImpact(Haptics.ImpactFeedbackStyle.Light);
+    setIsFetchingCloudGps(true);
+
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        await triggerHapticNotification(Haptics.NotificationFeedbackType.Warning);
+        Alert.alert(
+          'Izin Lokasi Ditolak ⚠️',
+          'Aktifkan izin GPS pada perangkat untuk mengisi koordinat lokasi secara otomatis.'
+        );
+        return;
+      }
+
+      const currentLocation = await Location.getCurrentPositionAsync({});
+      setCloudFormLocation(currentLocation);
+      const { latitude, longitude } = currentLocation.coords;
+      setFormLocation(`GPS (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`);
+      await triggerHapticNotification(Haptics.NotificationFeedbackType.Success);
+    } catch (error: unknown) {
+      const msg =
+        error instanceof Error ? error.message : 'Gagal mengambil koordinat GPS perangkat.';
+      await triggerHapticNotification(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Gagal Ambil GPS ❌', msg);
+    } finally {
+      setIsFetchingCloudGps(false);
+    }
+  };
+
+  /**
+   * KRITERIA MODUL 5 - LIBRARY TAMBAHAN: Salin detail ajakan Cloud ke clipboard + getaran taktil
+   */
+  const handleCopyCloudInvitation = async (item: GatheringEvent) => {
+    try {
+      const text = formatGatheringInvitation({
+        title: item.title,
+        category: item.category,
+        time: item.time,
+        locationName: item.location,
+        hostName: item.creator_name || 'Mahasiswa GatherIn',
+        members: item.members,
+        maxMembers: item.max_members,
+      });
+      await Clipboard.setStringAsync(text);
+      await triggerHapticNotification(Haptics.NotificationFeedbackType.Success);
+      Alert.alert('Undangan Disalin! 📋', `Undangan "${item.title}" siap dibagikan.`);
+    } catch {
+      await triggerHapticNotification(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Gagal Menyalin', 'Tidak dapat menyalin teks ke clipboard.');
+    }
   };
 
   /**
@@ -824,6 +893,37 @@ export default function HomeScreen() {
                       />
                     </View>
 
+                    {/* KRITERIA MODUL 5 - LIBRARY MODUL: Tombol isi koordinat GPS pada form Cloud */}
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={handleCaptureCloudGps}
+                      disabled={isFetchingCloudGps}
+                      style={({ pressed }) => [
+                        styles.gpsFillButton,
+                        pressed && styles.buttonPressed,
+                      ]}>
+                      {isFetchingCloudGps ? (
+                        <ActivityIndicator color={PALETTE.accentCyan} size="small" />
+                      ) : (
+                        <Text style={styles.gpsFillButtonText}>
+                          📍 Ambil Titik Koordinat GPS Saat Ini (expo-location)
+                        </Text>
+                      )}
+                    </Pressable>
+
+                    {cloudFormLocation && (
+                      <View style={styles.gpsFormPreview}>
+                        <Text style={styles.gpsFormPreviewText}>
+                          🛰️ Lat: {cloudFormLocation.coords.latitude.toFixed(6)} • Lng:{' '}
+                          {cloudFormLocation.coords.longitude.toFixed(6)} • Akurasi:{' '}
+                          {cloudFormLocation.coords.accuracy !== null &&
+                          cloudFormLocation.coords.accuracy !== undefined
+                            ? `${cloudFormLocation.coords.accuracy.toFixed(1)}m`
+                            : '-'}
+                        </Text>
+                      </View>
+                    )}
+
                     <TextInput
                       style={styles.cloudInput}
                       placeholder="Waktu (cth: Hari ini, 19:00 WIB)"
@@ -904,8 +1004,17 @@ export default function HomeScreen() {
                           </Text>
                         </View>
 
-                        {/* Action buttons (UPDATE & DELETE) */}
+                        {/* Action buttons (UPDATE, COPY & DELETE) */}
                         <View style={styles.cloudCardActions}>
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => handleCopyCloudInvitation(item)}
+                            style={[styles.cloudActionBtn, { borderColor: '#B9F36A' }]}>
+                            <Text style={[styles.cloudActionBtnText, { color: '#B9F36A' }]}>
+                              📋 Salin
+                            </Text>
+                          </Pressable>
+
                           <Pressable
                             accessibilityRole="button"
                             onPress={() => handleToggleStatus(item)}
