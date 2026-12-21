@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1089330483270",
+    "project_id": "gatherin-c3997",
+    "storage_bucket": "gatherin-c3997.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1089330483270:android:396abfed111fdd50a2ba47",
+        "android_client_info": {
+          "package_name": "com.soul.gatherin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBXi2ZdEaHL0xtDCuPOtfplWgFfwCf6Rok"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -551,6 +551,16 @@ export default function HomeScreen() {
               <Text style={styles.favoriteHeaderBtnText}>Cari</Text>
             </Pressable>
 
+            {/* KRITERIA MODUL 6: Tombol Menuju Pusat Notifikasi & Token Push */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Pusat Notifikasi"
+              onPress={() => router.push('/notifications' as any)}
+              style={styles.favoriteHeaderBtn}>
+              <Text>🔔</Text>
+              <Text style={styles.favoriteHeaderBtnText}>Notif</Text>
+            </Pressable>
+
             {/* Tombol Menuju Halaman Favorit (Modul 3) */}
             <Pressable
               accessibilityRole="button"

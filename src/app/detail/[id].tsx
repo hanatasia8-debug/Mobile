@@ -7,6 +7,10 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'rea
 
 import { joinActivityWithPromise } from '@/services/activityService';
 import { isFavorite as checkIsFavorite, toggleFavorite } from '@/services/favoriteService';
+import {
+  cancelSpecificReminder,
+  scheduleDelayedGatheringReminder,
+} from '@/services/notificationService'; // KRITERIA MODUL 6 - LOKAL & TERJADWAL: Import service pengingat lokal
 import { detailStyles as styles, PALETTE } from '@/styles';
 import { type DetailScreenParams, type HobbyCategory, type HobbyData } from '@/types/activity';
 import {
@@ -53,6 +57,11 @@ export default function DetailActivityScreen() {
   const [isCopied, setIsCopied] = useState<boolean>(false);
   const [lastCopiedText, setLastCopiedText] = useState<string | null>(null);
   const [clipboardError, setClipboardError] = useState<string | null>(null);
+
+  // KRITERIA MODUL 6 - LOKAL & TERJADWAL: State ID notifikasi terjadwal spesifik acara ini
+  const [scheduledNotificationId, setScheduledNotificationId] = useState<string | null>(null);
+  const [isSchedulingReminder, setIsSchedulingReminder] = useState<boolean>(false);
+  const [reminderError, setReminderError] = useState<string | null>(null);
 
   const maxCapacity = Number(params.maxMembers) || 10;
   const remainingSlots = Math.max(0, maxCapacity - currentMembers);
@@ -162,6 +171,83 @@ export default function DetailActivityScreen() {
       setClipboardError(errMsg);
       await triggerHapticNotification(Haptics.NotificationFeedbackType.Error);
       Alert.alert('Gagal Menyalin Undangan ❌', errMsg);
+    }
+  };
+
+  /**
+   * KRITERIA MODUL 6 - LOKAL & TERJADWAL: Menjadwalkan pengingat kegiatan 5 detik
+   * dengan payload lengkap agar saat notifikasi diketuk halaman Detail tampil utuh.
+   */
+  const handleScheduleEventReminder = async () => {
+    await triggerHapticImpact(Haptics.ImpactFeedbackStyle.Light);
+    setIsSchedulingReminder(true);
+    setReminderError(null);
+
+    try {
+      const notificationId = await scheduleDelayedGatheringReminder(
+        {
+          title: `Pengingat Gathering: ${params.name ?? 'Kegiatan'} 🔔`,
+          body: `Jangan lupa kumpul di ${params.location ?? 'Area Kampus UMM'} (${params.time ?? 'Hari ini'}). Ketuk untuk buka detail acara.`,
+          data: {
+            screen: `/detail/${params.id}`,
+            eventId: params.id,
+            id: params.id,
+            name: params.name ?? 'Kegiatan Kumpul',
+            title: params.name ?? 'Kegiatan Kumpul',
+            category: params.category ?? 'Umum',
+            description: params.description ?? '',
+            location: params.location ?? 'Area Kampus UMM',
+            time: params.time ?? 'Menyesuaikan',
+            members: String(currentMembers),
+            maxMembers: String(maxCapacity),
+            host: params.host ?? 'Mahasiswa Kampus',
+            isJoined: isJoined ? 'true' : 'false',
+            isFavorite: isFav ? 'true' : 'false',
+          },
+        },
+        5
+      );
+
+      setScheduledNotificationId(notificationId);
+      await triggerHapticNotification(Haptics.NotificationFeedbackType.Success);
+
+      Alert.alert(
+        'Pengingat Dijadwalkan! 🔔',
+        `Notifikasi pengingat untuk "${params.name ?? 'Kegiatan'}" akan muncul dalam 5 detik.\n\nID: ${notificationId}`
+      );
+    } catch (error: unknown) {
+      const errMsg =
+        error instanceof Error ? error.message : 'Gagal menjadwalkan pengingat acara.';
+      setReminderError(errMsg);
+      await triggerHapticNotification(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Gagal Menjadwalkan ⚠️', errMsg);
+    } finally {
+      setIsSchedulingReminder(false);
+    }
+  };
+
+  /**
+   * KRITERIA MODUL 6 - LOKAL & TERJADWAL: Membatalkan HANYA pengingat acara ini
+   * menggunakan notificationId yang tersimpan di state.
+   */
+  const handleCancelEventReminder = async () => {
+    if (!scheduledNotificationId) return;
+    await triggerHapticImpact(Haptics.ImpactFeedbackStyle.Medium);
+
+    try {
+      const targetId = scheduledNotificationId;
+      await cancelSpecificReminder(targetId);
+      setScheduledNotificationId(null);
+      await triggerHapticNotification(Haptics.NotificationFeedbackType.Success);
+      Alert.alert(
+        'Pengingat Dibatalkan 🔕',
+        `Pengingat acara dengan ID "${targetId}" telah dibatalkan.`
+      );
+    } catch (error: unknown) {
+      const errMsg =
+        error instanceof Error ? error.message : 'Gagal membatalkan pengingat acara.';
+      await triggerHapticNotification(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Gagal Membatalkan ❌', errMsg);
     }
   };
 
@@ -493,9 +579,85 @@ export default function DetailActivityScreen() {
               <Text style={styles.clipboardPreviewText}>{lastCopiedText}</Text>
             </View>
           )}
+
+          {/* =============================================================== */}
+          {/* KRITERIA MODUL 6 - LOKAL & TERJADWAL: Pengingat Kegiatan Detail */}
+          {/* =============================================================== */}
+          <View style={styles.reminderSectionDivider} />
+
+          <View style={styles.deviceAccessHeader}>
+            <Text style={styles.deviceAccessTitle}>Pengingat Kegiatan</Text>
+            <View style={styles.deviceAccessBadge}>
+              <Text style={styles.deviceAccessBadgeText}>MODUL 6 • NOTIF</Text>
+            </View>
+          </View>
+
+          <Text style={styles.deviceAccessSubtitle}>
+            Jadwalkan pengingat lokal 5 detik untuk acara ini. Ketuk banner notifikasi untuk
+            menguji deep-linking langsung ke halaman detail ini.
+          </Text>
+
+          <View style={styles.deviceButtonGroup}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleScheduleEventReminder}
+              disabled={isSchedulingReminder}
+              style={({ pressed }) => [
+                styles.reminderButton,
+                pressed && styles.locationButtonPressed,
+              ]}>
+              {isSchedulingReminder ? (
+                <>
+                  <ActivityIndicator color={PALETTE.accentLime} size="small" />
+                  <Text style={styles.reminderButtonText}>Menjadwalkan Pengingat...</Text>
+                </>
+              ) : (
+                <Text style={styles.reminderButtonText}>
+                  🔔 Ingatkan Kegiatan (5 Detik)
+                </Text>
+              )}
+            </Pressable>
+
+            {reminderError && (
+            <View style={styles.locationErrorBox}>
+              <Text style={styles.locationErrorText}>⚠️ {reminderError}</Text>
+            </View>
+          )}
+
+          {scheduledNotificationId !== null && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleCancelEventReminder}
+                style={({ pressed }) => [
+                  styles.cancelReminderButton,
+                  pressed && styles.locationButtonPressed,
+                ]}>
+                <Text style={styles.cancelReminderButtonText}>
+                  🔕 Batalkan Pengingat
+                </Text>
+              </Pressable>
+            )}
+          </View>
+
+          {reminderError && (
+            <View style={styles.locationErrorBox}>
+              <Text style={styles.locationErrorText}>⚠️ {reminderError}</Text>
+            </View>
+          )}
+
+          {scheduledNotificationId !== null && (
+            <View style={styles.reminderStatusBox}>
+              <Text style={styles.reminderStatusTitle}>
+                ✓ PENGINGAT TERJADWAL AKTIF (5 DETIK)
+              </Text>
+              <Text selectable style={styles.reminderStatusId}>
+                Notification ID: {scheduledNotificationId}
+              </Text>
+            </View>
+          )}
         </View>
 
-        <Text style={styles.footerText}>GATHERIN • MODUL 1–5 PRAKTIKUM ✦</Text>
+        <Text style={styles.footerText}>GATHERIN • MODUL 1–6 PRAKTIKUM ✦</Text>
       </ScrollView>
     </View>
   );
