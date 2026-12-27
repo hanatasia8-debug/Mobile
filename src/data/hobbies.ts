@@ -89,8 +89,8 @@ export const hobbies: HobbyData[] = [
   },
   {
     id: 'Mancing',
-    name: 'Goku',
-    description: 'Mancing bersama Goku di danau',
+    name: 'NOTIF',
+    description: '0',
     category: 'Olahraga',
     location: 'Danau UMM',
     time: 'Minggu, 08.00 WIB',

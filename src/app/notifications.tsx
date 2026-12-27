@@ -17,7 +17,7 @@ import {
   subscribeLastNotificationEvent,
   type NotificationMonitorRecord,
 } from '@/services/notificationService';
-import { notificationStyles as styles, PALETTE } from '@/styles';
+import { PALETTE, notificationStyles as styles } from '@/styles';
 import { triggerHapticImpact, triggerHapticNotification } from '@/utils/deviceAccess';
 
 const SAMPLE_REMOTE_PAYLOAD_NOTIF = JSON.stringify(
@@ -562,8 +562,44 @@ export default function NotificationsScreen() {
           )}
         </View>
 
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>4. Hello World</Text>
+            <Text style={styles.sectionTag}>REAL</Text>
+          </View>
+          {lastMonitorRecord ? (
+            <View style={styles.monitorBox}>
+              <View style={styles.monitorTopRow}>
+                <Text style={styles.monitorSourceBadge}>
+                  ● {lastMonitorRecord.source.toUpperCase()}
+                </Text>
+                <Text style={styles.monitorTime}>Pukul {lastMonitorRecord.receivedAt}</Text>
+              </View>
+              <Text style={styles.monitorTitle}>
+                {lastMonitorRecord.title ?? '(Tanpa Judul)'}
+              </Text>
+              {lastMonitorRecord.body ? (
+                <Text style={styles.monitorBody}>{lastMonitorRecord.body}</Text>
+              ) : null}
+              <Text style={styles.monitorJsonLabel}>DATA PAYLOAD (JSON):</Text>
+              <Text selectable style={styles.monitorJsonText}>
+                {JSON.stringify(lastMonitorRecord.data, null, 2)}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.emptyMonitorBox}>
+              <Text style={styles.emptyMonitorText}>
+                Belum ada notifikasi yang diterima pada sesi ini.{'\n'}
+                Tekan &quot;Notifikasi Instan&quot; atau kirim remote push untuk melihat payload
+                masuk secara real-time di sini.
+              </Text>
+            </View>
+          )}
+        </View>
+
         <Text style={styles.footerText}>GATHERIN • MODUL 6 PUSH NOTIFICATION ✦</Text>
       </ScrollView>
     </View>
+
   );
 }

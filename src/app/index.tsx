@@ -4,7 +4,6 @@ import * as Location from 'expo-location'; // KRITERIA MODUL 5 - LIBRARY MODUL
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Pressable,
   RefreshControl,
@@ -15,11 +14,13 @@ import {
 } from 'react-native';
 
 import { ActivityCard } from '@/components/ActivityCard';
+import { CloudGatheringSection } from '@/components/CloudGatheringSection';
 import { CommunityHostCard } from '@/components/CommunityHostCard';
 import { DiscussionCard } from '@/components/DiscussionCard';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Loading } from '@/components/Loading';
 import { StatCard } from '@/components/StatCard';
+import { UserProfileBar } from '@/components/UserProfileBar';
 import { useAuth } from '@/context/AuthContext';
 import { categoryOptions } from '@/data/hobbies';
 import {
@@ -51,15 +52,6 @@ import {
 
 type FilterOption = HobbyCategory | 'Semua';
 type ActiveTab = 'activities' | 'cloud' | 'hosts' | 'discussions';
-
-const cloudCategoryOptions: GatheringCategory[] = [
-  'Olahraga',
-  'Gaming',
-  'Kuliner',
-  'Seni',
-  'Teknologi',
-  'Umum',
-];
 
 /**
  * Halaman Utama (HomeScreen): src/app/index.tsx
@@ -575,31 +567,14 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* KRITERIA MODUL 4: User Identity Bar & Sign Out Button */}
-        <View style={styles.userHeaderRow}>
-          <View style={styles.userInfoLeft}>
-            <View style={styles.userAvatarCircle}>
-              <Text style={styles.userAvatarInitial}>
-                {(user?.email?.[0] || 'U').toUpperCase()}
-              </Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.userNameText} numberOfLines={1}>
-                {user?.user_metadata?.full_name || user?.user_metadata?.callsign || 'Mahasiswa Aktif'}
-              </Text>
-              <Text style={styles.userEmailSubtext} numberOfLines={1}>
-                {user?.email || 'Authenticated'}
-              </Text>
-            </View>
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={handleSignOut}
-            style={styles.signOutButton}>
-            <Text style={styles.signOutButtonText}>Sign Out ⎋</Text>
-          </Pressable>
-        </View>
+        {/* KRITERIA MODUL 4: Komponen Profil Pengguna & Sign Out */}
+        <UserProfileBar
+          displayName={
+            user?.user_metadata?.full_name || user?.user_metadata?.callsign || 'Mahasiswa Aktif'
+          }
+          email={user?.email || 'Authenticated'}
+          onSignOut={handleSignOut}
+        />
 
         {/* Hero Section */}
         <View style={styles.hero}>
@@ -816,251 +791,35 @@ export default function HomeScreen() {
             )}
 
             {/* ============================================================ */}
-            {/* TAB 2: CLOUD DATABASE SUPABASE & RLS (MODUL 4) */}
+            {/* TAB 2: CLOUD DATABASE SUPABASE & RLS (MODUL 4)               */}
             {/* ============================================================ */}
             {activeTab === 'cloud' && (
-              <View>
-                <View style={styles.listHeader}>
-                  <View>
-                    <Text style={styles.sectionTitle}>Ajakan Kumpul Cloud (RLS)</Text>
-                    <Text style={styles.sectionSubtitle}>
-                      Tersimpan di PostgreSQL Supabase • Terisolasi per User
-                    </Text>
-                  </View>
-                  <Text style={styles.todayLabel}>CLOUD POSTGRES</Text>
-                </View>
-
-                {/* Tombol Buat Ajakan Baru */}
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setShowCreateForm(!showCreateForm)}
-                  style={({ pressed }) => [
-                    styles.createButton,
-                    pressed && styles.createButtonPressed,
-                    { marginBottom: 16 },
-                  ]}>
-                  <Text style={styles.createButtonText}>
-                    {showCreateForm ? '✕ Tutup Form' : '＋ Buat Ajakan Kumpul Cloud'}
-                  </Text>
-                </Pressable>
-
-                {/* Form Pembuatan Ajakan Baru (INSERT Cloud Data) */}
-                {showCreateForm && (
-                  <View style={styles.cloudFormCard}>
-                    <Text style={styles.cloudFormTitle}>Buat Ajakan di Database Cloud</Text>
-                    <Text style={styles.cloudFormSubtitle}>
-                      Data akan disimpan langsung ke tabel `gatherings` dengan user_id Anda.
-                    </Text>
-
-                    <TextInput
-                      style={styles.cloudInput}
-                      placeholder="Judul Ajakan (cth: Futsal Santai Lapangan UMM)"
-                      placeholderTextColor="#6E7681"
-                      value={formTitle}
-                      onChangeText={setFormTitle}
-                    />
-
-                    {/* KRITERIA MODUL 4: Category Selector */}
-                    <Text style={[styles.sectionLabel, { marginBottom: 6, marginTop: 4 }]}>
-                      PILIH KATEGORI AJAKAN
-                    </Text>
-                    <View style={[chipStyles.chipRow, { marginBottom: 12 }]}>
-                      {cloudCategoryOptions.map((cat) => {
-                        const isSelected = formCategory === cat;
-                        return (
-                          <Pressable
-                            key={cat}
-                            accessibilityRole="button"
-                            onPress={() => setFormCategory(cat)}
-                            style={[chipStyles.chip, isSelected && chipStyles.chipActive]}>
-                            <Text
-                              style={[
-                                chipStyles.chipText,
-                                isSelected && chipStyles.chipTextActive,
-                              ]}>
-                              {cat}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-
-                    <View style={styles.cloudInputRow}>
-                      <TextInput
-                        style={[styles.cloudInput, { flex: 1, marginBottom: 0 }]}
-                        placeholder="Lokasi (cth: GOR Kampus III)"
-                        placeholderTextColor="#6E7681"
-                        value={formLocation}
-                        onChangeText={setFormLocation}
-                      />
-                      <TextInput
-                        style={[styles.cloudInput, { width: 90, marginBottom: 0 }]}
-                        placeholder="Maks (10)"
-                        placeholderTextColor="#6E7681"
-                        keyboardType="numeric"
-                        value={formMaxMembers}
-                        onChangeText={setFormMaxMembers}
-                      />
-                    </View>
-
-                    {/* KRITERIA MODUL 5 - LIBRARY MODUL: Tombol isi koordinat GPS pada form Cloud */}
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={handleCaptureCloudGps}
-                      disabled={isFetchingCloudGps}
-                      style={({ pressed }) => [
-                        styles.gpsFillButton,
-                        pressed && styles.buttonPressed,
-                      ]}>
-                      {isFetchingCloudGps ? (
-                        <ActivityIndicator color={PALETTE.accentCyan} size="small" />
-                      ) : (
-                        <Text style={styles.gpsFillButtonText}>
-                          📍 Ambil Titik Koordinat GPS Saat Ini (expo-location)
-                        </Text>
-                      )}
-                    </Pressable>
-
-                    {cloudFormLocation && (
-                      <View style={styles.gpsFormPreview}>
-                        <Text style={styles.gpsFormPreviewText}>
-                          🛰️ Lat: {cloudFormLocation.coords.latitude.toFixed(6)} • Lng:{' '}
-                          {cloudFormLocation.coords.longitude.toFixed(6)} • Akurasi:{' '}
-                          {cloudFormLocation.coords.accuracy !== null &&
-                          cloudFormLocation.coords.accuracy !== undefined
-                            ? `${cloudFormLocation.coords.accuracy.toFixed(1)}m`
-                            : '-'}
-                        </Text>
-                      </View>
-                    )}
-
-                    <TextInput
-                      style={styles.cloudInput}
-                      placeholder="Waktu (cth: Hari ini, 19:00 WIB)"
-                      placeholderTextColor="#6E7681"
-                      value={formTime}
-                      onChangeText={setFormTime}
-                    />
-
-                    <TextInput
-                      style={[styles.cloudInput, { height: 60 }]}
-                      placeholder="Deskripsi singkat kegiatan..."
-                      placeholderTextColor="#6E7681"
-                      multiline
-                      value={formDesc}
-                      onChangeText={setFormDesc}
-                    />
-
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={handleCreateCloudGathering}
-                      disabled={isSubmittingCloud}
-                      style={({ pressed }) => [
-                        styles.cloudSubmitBtn,
-                        isSubmittingCloud && styles.buttonDisabled,
-                        pressed && styles.buttonPressed,
-                      ]}>
-                      {isSubmittingCloud ? (
-                        <ActivityIndicator color="#0D1117" size="small" />
-                      ) : (
-                        <Text style={styles.cloudSubmitBtnText}>
-                          Simpan ke Cloud (Optimistic UI) ☁️
-                        </Text>
-                      )}
-                    </Pressable>
-                  </View>
-                )}
-
-                {/* Loading state cloud */}
-                {isCloudLoading && cloudGatherings.length === 0 ? (
-                  <Loading message="Mengambil data dari tabel PostgreSQL Supabase..." />
-                ) : cloudGatherings.length === 0 ? (
-                  <View style={chipStyles.emptyState}>
-                    <Text style={chipStyles.emptyText}>
-                      Belum ada ajakan kumpul di cloud untuk akun ini.{'\n'}
-                      Gunakan tombol di atas untuk membuat ajakan kumpul pertama Anda!
-                    </Text>
-                  </View>
-                ) : (
-                  <View style={{ gap: 8 }}>
-                    {cloudGatherings.map((item) => (
-                      <View key={item.id} style={styles.cloudCard}>
-                        <View style={styles.cloudCardHeader}>
-                          <Text style={styles.cloudCardBadge}>
-                            ● {item.category.toUpperCase()} • RLS PROTECTED
-                          </Text>
-                          <Text
-                            style={
-                              item.status === 'active'
-                                ? styles.cloudCardStatusActive
-                                : styles.cloudCardStatusDone
-                            }>
-                            {item.status === 'active' ? '● AKTIF' : '✓ SELESAI'}
-                          </Text>
-                        </View>
-
-                        <Text style={styles.cloudCardTitle}>{item.title}</Text>
-                        {item.description ? (
-                          <Text style={styles.description}>{item.description}</Text>
-                        ) : null}
-
-                        <View style={styles.cloudCardMeta}>
-                          <Text style={styles.detailText}>🕒 {item.time}</Text>
-                          <Text style={styles.detailSeparator}>•</Text>
-                          <Text style={styles.detailText}>📍 {item.location}</Text>
-                          <Text style={styles.detailSeparator}>•</Text>
-                          <Text style={styles.detailText}>
-                            👥 {item.members}/{item.max_members}
-                          </Text>
-                        </View>
-
-                        {/* Action buttons (UPDATE, COPY & DELETE) */}
-                        <View style={styles.cloudCardActions}>
-                          <Pressable
-                            accessibilityRole="button"
-                            onPress={() => handleCopyCloudInvitation(item)}
-                            style={[styles.cloudActionBtn, { borderColor: '#B9F36A' }]}>
-                            <Text style={[styles.cloudActionBtnText, { color: '#B9F36A' }]}>
-                              📋 Salin
-                            </Text>
-                          </Pressable>
-
-                          <Pressable
-                            accessibilityRole="button"
-                            onPress={() => handleToggleStatus(item)}
-                            style={[
-                              styles.cloudActionBtn,
-                              {
-                                borderColor:
-                                  item.status === 'active' ? '#38BDF8' : '#B9F36A',
-                              },
-                            ]}>
-                            <Text
-                              style={[
-                                styles.cloudActionBtnText,
-                                {
-                                  color:
-                                    item.status === 'active' ? '#38BDF8' : '#B9F36A',
-                                },
-                              ]}>
-                              {item.status === 'active' ? 'Tandai Selesai' : 'Aktifkan Kembali'}
-                            </Text>
-                          </Pressable>
-
-                          <Pressable
-                            accessibilityRole="button"
-                            onPress={() => handleDeleteCloudGathering(item.id, item.title)}
-                            style={[styles.cloudActionBtn, { borderColor: '#F85149' }]}>
-                            <Text style={[styles.cloudActionBtnText, { color: '#F85149' }]}>
-                              Hapus 🗑️
-                            </Text>
-                          </Pressable>
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-                )}
-              </View>
+              <CloudGatheringSection
+                cloudGatherings={cloudGatherings}
+                isCloudLoading={isCloudLoading}
+                showCreateForm={showCreateForm}
+                onToggleCreateForm={() => setShowCreateForm((prev) => !prev)}
+                formTitle={formTitle}
+                onChangeFormTitle={setFormTitle}
+                formCategory={formCategory}
+                onChangeFormCategory={setFormCategory}
+                formLocation={formLocation}
+                onChangeFormLocation={setFormLocation}
+                formMaxMembers={formMaxMembers}
+                onChangeFormMaxMembers={setFormMaxMembers}
+                formTime={formTime}
+                onChangeFormTime={setFormTime}
+                formDesc={formDesc}
+                onChangeFormDesc={setFormDesc}
+                cloudFormLocation={cloudFormLocation}
+                isFetchingCloudGps={isFetchingCloudGps}
+                isSubmittingCloud={isSubmittingCloud}
+                onCaptureCloudGps={handleCaptureCloudGps}
+                onSubmitCloudGathering={handleCreateCloudGathering}
+                onCopyCloudInvitation={handleCopyCloudInvitation}
+                onToggleStatus={handleToggleStatus}
+                onDeleteCloudGathering={handleDeleteCloudGathering}
+              />
             )}
 
             {/* ============================================================ */}

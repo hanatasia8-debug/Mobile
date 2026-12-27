@@ -1,10 +1,10 @@
 import { Session, User } from '@supabase/supabase-js';
 import React, {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
-  useCallback,
 } from 'react';
 import { supabase } from '@/lib/supabase';
 
